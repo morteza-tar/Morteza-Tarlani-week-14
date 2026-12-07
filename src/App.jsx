@@ -1,206 +1,210 @@
-import { useState, useRef } from "react";
-import "./App.css";
+import { useMemo, useRef, useState } from "react";
 
 import Header from "./components/Header";
-import BootcampHeader from "./components/BootcampHeader";
-import BootcampFooter from "./components/BootcampFooter";
-import Search from "./components/SearchBar";
+import Search from "./components/Search";
 import ContactList from "./components/ContactList";
 import ContactForm from "./components/ContactForm";
+import ConfirmModal from "./components/ConfirmModal";
 
-function App() {
-  const [contacts, setContacts] = useState([]);
-  const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
+import useContacts from "./hooks/useContacts";
+
+import "./App.css";
+
+export default function App() {
+  const {
+    contacts,
+    loading,
+    error,
+    searchText,
+    addContact,
+    updateContact,
+    deleteContact,
+    deleteMultipleContacts,
+  } = useContacts();
+
   const [editingContact, setEditingContact] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
+  const [confirmData, setConfirmData] = useState(null);
   const [message, setMessage] = useState("");
-  const messageTimer = useRef(null);
 
-  const showMessage = (text) => {
+  const timerRef = useRef(null);
+
+  // نمایش پیام موفقیت یا خطا
+  function showMessage(text) {
     setMessage(text);
-    clearTimeout(messageTimer.current);
-    messageTimer.current = setTimeout(() => {
+
+    clearTimeout(timerRef.current);
+
+    timerRef.current = setTimeout(() => {
       setMessage("");
-    }, 2000);
-  };
+    }, 3000);
+  }
 
-  const saveContact = (contactData) => {
-    if (editingContact) {
-      setContacts((prev) =>
-        prev.map((contact) =>
-          contact.id === editingContact.id
-            ? { ...contact, ...contactData }
-            : contact,
-        ),
+  // فیلتر کردن مخاطبین
+  const filteredContacts = useMemo(() => {
+    const search = searchText.trim().toLowerCase();
+
+    if (!search) return contacts;
+
+    return contacts.filter((contact) => {
+      const fullName = `${contact.name} ${contact.lastName}`;
+
+      return (
+        fullName.toLowerCase().includes(search) ||
+        contact.phone?.includes(search) ||
+        contact.email?.toLowerCase().includes(search) ||
+        contact.job?.toLowerCase().includes(search)
       );
+    });
+  }, [contacts, searchText]);
 
-      showMessage("مخاطب با موفقیت ویرایش شد");
-    } else {
-      const newContact = {
-        ...contactData,
-        id: Date.now(),
-      };
+  // افزودن یا ویرایش مخاطب
+  async function handleFormSubmit(formData) {
+    try {
+      if (editingContact) {
+        await updateContact({
+          ...formData,
+          id: editingContact.id,
+        });
 
-      setContacts((prev) => [...prev, newContact]);
-      showMessage("مخاطب با موفقیت اضافه شد");
+        setEditingContact(null);
+        showMessage("اطلاعات مخاطب با موفقیت ویرایش شد");
+      } else {
+        await addContact(formData);
+
+        showMessage("مخاطب جدید با موفقیت اضافه شد");
+      }
+    } catch (error) {
+      showMessage(error.message || "عملیات ناموفق بود");
+      throw error;
     }
+  }
 
-    setShowForm(false);
-    setEditingContact(null);
-  };
-
-  const editContact = (contact) => {
-    setEditingContact(contact);
-    setShowForm(true);
-  };
-
-  const deleteContact = (id) => {
-    setContacts((prev) => prev.filter((contact) => contact.id !== id));
-
-    setSelectedIds((prev) => prev.filter((selectedId) => selectedId !== id));
-
-    showMessage("مخاطب با موفقیت حذف شد");
-  };
-
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+  // انتخاب یا لغو انتخاب یک مخاطب
+  function handleSelect(id) {
+    setSelectedIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((item) => item !== id)
+        : [...previous, id],
     );
-  };
+  }
 
-  const filteredContacts = contacts.filter((contact) => {
-    const searchText = search.toLowerCase();
-    return (
-      contact.firstName?.toLowerCase().includes(searchText) ||
-      contact.lastName?.toLowerCase().includes(searchText) ||
-      contact.email?.toLowerCase().includes(searchText) ||
-      contact.phone?.includes(searchText)
-    );
-  });
-
-  const toggleSelectAll = () => {
+  // انتخاب یا لغو انتخاب همه مخاطبین فیلترشده
+  function handleSelectAll() {
     const visibleIds = filteredContacts.map((contact) => contact.id);
 
     const allSelected = visibleIds.every((id) => selectedIds.includes(id));
 
     if (allSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+      setSelectedIds((previous) =>
+        previous.filter((id) => !visibleIds.includes(id)),
+      );
     } else {
-      setSelectedIds((prev) => [...new Set([...prev, ...visibleIds])]);
+      setSelectedIds((previous) => [...new Set([...previous, ...visibleIds])]);
     }
-  };
+  }
 
-  const confirmBulkDelete = () => {
-    setContacts((prev) =>
-      prev.filter((contact) => !selectedIds.includes(contact.id)),
-    );
+  // باز کردن پنجره تأیید حذف
+  function askDelete(id) {
+    setConfirmData({
+      title: "حذف مخاطب",
+      message: "آیا از حذف این مخاطب مطمئن هستید؟",
+      action: async () => {
+        await deleteContact(id);
+        setSelectedIds((previous) => previous.filter((item) => item !== id));
+        showMessage("مخاطب حذف شد");
+      },
+    });
+  }
 
-    setSelectedIds([]);
-    setShowBulkConfirm(false);
+  // حذف گروهی مخاطبین انتخاب‌شده
+  function askDeleteMultiple() {
+    if (selectedIds.length === 0) return;
 
-    showMessage("مخاطبین با موفقیت حذف شدند");
-  };
+    setConfirmData({
+      title: "حذف گروهی مخاطبین",
+      message: `آیا از حذف ${selectedIds.length} مخاطب انتخاب‌شده مطمئن هستید؟`,
+      action: async () => {
+        await deleteMultipleContacts(selectedIds);
+        setSelectedIds([]);
+        showMessage("مخاطبین انتخاب‌شده حذف شدند");
+      },
+    });
+  }
+
+  // اجرای عملیات تأییدشده
+  async function handleConfirm() {
+    try {
+      await confirmData.action();
+      setConfirmData(null);
+    } catch (error) {
+      showMessage(error.message || "حذف انجام نشد");
+      setConfirmData(null);
+    }
+  }
+
+  // ورود به حالت ویرایش
+  function handleEdit(contact) {
+    setEditingContact(contact);
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
   return (
     <div className="app">
-      <BootcampHeader />
-      {message && (
-        <div className="success-message">
-          <span>✓</span>
-          {message}
+      <Header />
 
-          <button
-            type="button"
-            onClick={() => {
-              clearTimeout(messageTimer.current);
-              setMessage("");
-            }}
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      <Header count={contacts.length} />
-
-      <Search search={search} setSearch={setSearch} />
-
-      {selectedIds.length > 0 && (
-        <div className="bulk-toolbar">
-          <span>{selectedIds.length} مخاطب انتخاب شده</span>
-
-          <button className="select-all" onClick={toggleSelectAll}>
-            انتخاب همه
-          </button>
-
-          <button
-            className="bulk-delete-btn"
-            onClick={() => setShowBulkConfirm(true)}
-          >
-            حذف انتخاب‌شده‌ها
-          </button>
-        </div>
-      )}
-
-      <ContactList
-        contacts={filteredContacts}
-        onEdit={editContact}
-        onDelete={deleteContact}
-        selectedIds={selectedIds}
-        onSelect={toggleSelect}
-      />
-
-      <button
-        className="add-btn"
-        onClick={() => {
-          setEditingContact(null);
-          setShowForm(true);
-        }}
-      >
-        + افزودن مخاطب
-      </button>
-
-      {showForm && (
+      <main className="main-container">
         <ContactForm
-          onClose={() => {
-            setShowForm(false);
-            setEditingContact(null);
-          }}
-          saveContact={saveContact}
+          onSubmit={handleFormSubmit}
           editingContact={editingContact}
+          onCancel={() => setEditingContact(null)}
         />
-      )}
 
-      {showBulkConfirm && (
-        <div className="confirm-overlay">
-          <div className="confirm-box">
-            <div className="confirm-icon">!</div>
-
-            <h3>حذف مخاطبین</h3>
-
-            <p>
-              آیا مطمئن هستید که می‌خواهید {selectedIds.length} مخاطب انتخاب‌شده
-              را حذف کنید؟
-            </p>
-
-            <div className="confirm-buttons">
-              <button className="confirm-delete" onClick={confirmBulkDelete}>
-                بله، حذف کن
-              </button>
-              <button
-                className="confirm-cancel"
-                onClick={() => setShowBulkConfirm(false)}
-              >
-                انصراف
-              </button>
+        <section className="contacts-section">
+          <div className="section-heading">
+            <div>
+              <h2>مخاطبین</h2>
+              <p>مدیریت و جستجوی مخاطبین شما</p>
             </div>
+
+            {selectedIds.length > 0 && (
+              <button className="delete-button" onClick={askDeleteMultiple}>
+                حذف انتخاب‌شده‌ها ({selectedIds.length})
+              </button>
+            )}
           </div>
-        </div>
-      )}
-      <BootcampFooter />
+
+          <Search />
+
+          {loading ? (
+            <p className="status-message">در حال دریافت مخاطبین...</p>
+          ) : error ? (
+            <p className="status-message error-message">{error}</p>
+          ) : (
+            <ContactList
+              contacts={filteredContacts}
+              selectedIds={selectedIds}
+              onSelect={handleSelect}
+              onSelectAll={handleSelectAll}
+              onEdit={handleEdit}
+              onDelete={askDelete}
+            />
+          )}
+        </section>
+      </main>
+
+      {message && <div className="toast">{message}</div>}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmData)}
+        title={confirmData?.title}
+        message={confirmData?.message}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirmData(null)}
+      />
     </div>
   );
 }
-
-export default App;

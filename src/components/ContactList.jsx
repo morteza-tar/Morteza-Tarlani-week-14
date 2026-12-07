@@ -1,32 +1,56 @@
 
 import ContactItem from "./ContactItem";
-function ContactList({
+
+export default function ContactList({
   contacts,
-  onEdit,
-  onDelete,
   selectedIds,
   onSelect,
+  onSelectAll,
+  onEdit,
+  onDelete,
 }) {
+  const allSelected =
+    contacts.length > 0 &&
+    contacts.every((contact) =>
+      selectedIds.includes(contact.id)
+    );
+
   if (contacts.length === 0) {
     return (
-      <p className="empty-message">
-        مخاطبی برای نمایش وجود ندارد.
-      </p>
+      <div className="empty-state">
+        <h3>مخاطبی پیدا نشد</h3>
+        <p>هنوز مخاطبی اضافه نکردی یا نتیجه‌ای برای جستجو وجود نداره.</p>
+      </div>
     );
   }
+
   return (
-    <div className="contact-list">
-      {contacts.map((contact) => (
-        <ContactItem
-          key={contact.id}
-          contact={contact}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          selected={selectedIds.includes(contact.id)}
-          onSelect={onSelect}
-        />
-      ))}
-    </div>
+    <section className="contact-list">
+      <div className="list-header">
+        <label>
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={onSelectAll}
+          />
+          انتخاب همه
+        </label>
+
+        <span>{contacts.length} مخاطب</span>
+      </div>
+
+      <div className="contacts">
+        {contacts.map((contact) => (
+          <ContactItem
+            key={contact.id}
+            contact={contact}
+            isSelected={selectedIds.includes(contact.id)}
+            onSelect={onSelect}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
-export default ContactList;

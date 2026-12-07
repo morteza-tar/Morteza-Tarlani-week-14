@@ -1,136 +1,159 @@
-import { useState } from "react";
 
-function ContactForm({ onClose, saveContact, editingContact }) {
-  const [name, setName] = useState(editingContact?.name || "");
-  const [lastName, setLastName] = useState(editingContact?.lastName || "");
-  const [job, setJob] = useState(editingContact?.job || "");
-  const [phone, setPhone] = useState(editingContact?.phone || "");
-  const [email, setEmail] = useState(editingContact?.email || "");
+import { useEffect, useState } from "react";
 
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [error, setError] = useState("");
+const initialForm = {
+  name: "",
+  lastName: "",
+  job: "",
+  phone: "",
+  email: "",
+};
 
-  const contactData = {
-    name: name.trim(),
-    lastName: lastName.trim(),
-    job: job.trim(),
-    phone: phone.trim(),
-    email: email.trim(),
-  };
+export default function ContactForm({
+  onSubmit,
+  editingContact,
+  onCancel,
+}) {
+  const [formData, setFormData] = useState(initialForm);
+  const [errors, setErrors] = useState({});
 
-  const validateForm = () => {
-    if (!contactData.name || !contactData.lastName) {
-      setError("نام و نام خانوادگی الزامی هستند");
-      return false;
-    }
-
-    if (
-      contactData.phone.length !== 11 ||
-      !contactData.phone.startsWith("09")
-    ) {
-      setError("شماره موبایل باید مثل 09123456789 باشد");
-      return false;
-    }
-    if (
-      contactData.email &&
-      (!contactData.email.includes("@") || !contactData.email.includes("."))
-    ) {
-      setError("ایمیل باید شامل @ و نقطه باشد");
-      return false;
-    }
-    setError("");
-    return true;
-  };
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!validateForm()) return;
-
+  useEffect(() => {
     if (editingContact) {
-      setShowConfirm(true);
+      setFormData({
+        name: editingContact.name || "",
+        lastName: editingContact.lastName || "",
+        job: editingContact.job || "",
+        phone: editingContact.phone || "",
+        email: editingContact.email || "",
+      });
     } else {
-      saveContact(contactData);
+      setFormData(initialForm);
     }
-  };
-  const handleConfirm = () => {
-    saveContact(contactData);
-    setShowConfirm(false);
-  };
+
+    setErrors({});
+  }, [editingContact]);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  }
+
+  function validate() {
+    const newErrors = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = "نام الزامی است";
+    }
+
+    if (!formData.lastName.trim()) {
+      newErrors.lastName = "نام خانوادگی الزامی است";
+    }
+
+    if (!/^09\d{9}$/.test(formData.phone)) {
+      newErrors.phone = "شماره باید ۱۱ رقم و با 09 شروع شود";
+    }
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)
+    ) {
+      newErrors.email = "ایمیل معتبر وارد کنید";
+    }
+
+    setErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!validate()) return;
+
+    await onSubmit(formData);
+
+    setFormData(initialForm);
+    setErrors({});
+  }
+
   return (
-    <>
-      <div className="form-overlay">
-        <form className="contact-form" onSubmit={handleSubmit}>
-          <h2>{editingContact ? "ویرایش مخاطب" : "افزودن مخاطب جدید"}</h2>
+    <form className="contact-form" onSubmit={handleSubmit}>
+      <h2>
+        {editingContact ? "ویرایش مخاطب" : "افزودن مخاطب جدید"}
+      </h2>
+
+      <div className="form-grid">
+        <div className="form-group">
+          <label>نام</label>
           <input
-            type="text"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
             placeholder="نام"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
           />
-          <input
-            type="text"
-            placeholder="نام خانوادگی"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            required
-          />
-          <input
-            type="text"
-            placeholder="شغل"
-            value={job}
-            onChange={(e) => setJob(e.target.value)}
-          />
-          <input
-            type="tel"
-            placeholder="شماره موبایل"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-          />
-          <input
-            type="email"
-            placeholder="ایمیل"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {error && <p className="form-error">{error}</p>}
-          <div className="form-buttons">
-            <button type="submit" className="save-btn">
-              {editingContact ? "ثبت تغییرات" : "افزودن مخاطب"}
-            </button>
-            <button type="button" className="cancel-btn" onClick={onClose}>
-              انصراف
-            </button>
-          </div>
-        </form>
-      </div>
-      {showConfirm && (
-        <div className="confirm-overlay">
-          <div className="confirm-box">
-            <div className="confirm-icon">?</div>
-            <h3>تأیید ویرایش</h3>
-            <p>می‌خوای این تغییرات اعمال بشه؟</p>
-            <div className="confirm-buttons">
-              <button
-                type="button"
-                className="confirm-delete"
-                onClick={handleConfirm}
-              >
-                بله، اعمال کن
-              </button>
-              <button
-                type="button"
-                className="confirm-cancel"
-                onClick={() => setShowConfirm(false)}
-              >
-                انصراف
-              </button>
-            </div>
-          </div>
+          {errors.name && <small>{errors.name}</small>}
         </div>
-      )}
-    </>
+
+        <div className="form-group">
+          <label>نام خانوادگی</label>
+          <input
+            name="lastName"
+            value={formData.lastName}
+            onChange={handleChange}
+            placeholder="نام خانوادگی"
+          />
+          {errors.lastName && <small>{errors.lastName}</small>}
+        </div>
+
+        <div className="form-group">
+          <label>عنوان شغلی</label>
+          <input
+            name="job"
+            value={formData.job}
+            onChange={handleChange}
+            placeholder="مثلاً برنامه‌نویس"
+          />
+        </div>
+
+        <div className="form-group">
+          <label>شماره تماس</label>
+          <input
+            name="phone"
+            value={formData.phone}
+            onChange={handleChange}
+            placeholder="09123456789"
+            maxLength={11}
+          />
+          {errors.phone && <small>{errors.phone}</small>}
+        </div>
+
+        <div className="form-group full-width">
+          <label>ایمیل</label>
+          <input
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="example@email.com"
+          />
+          {errors.email && <small>{errors.email}</small>}
+        </div>
+      </div>
+
+      <div className="form-actions">
+        <button type="submit">
+          {editingContact ? "ذخیره تغییرات" : "افزودن مخاطب"}
+        </button>
+
+        {editingContact && (
+          <button type="button" onClick={onCancel}>
+            انصراف
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
-export default ContactForm;
