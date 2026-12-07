@@ -1,36 +1,3 @@
 {
-  "contacts": [
-    {
-      "name": "مرتضی",
-      "lastName": "طرلانی",
-      "job": "برنامه نویس",
-      "phone": "09126074736",
-      "email": "morteza1378one@gmail.com",
-      "id": 2
-    },
-    {
-      "name": "مهدی",
-      "lastName": "طرلانی",
-      "job": "خط",
-      "phone": "09126074736",
-      "email": "morteza137e@gmail.com",
-      "id": 3
-    },
-    {
-      "name": "مهدی",
-      "lastName": "طرلانی",
-      "job": "طراح وب",
-      "phone": "09126074736",
-      "email": "morteza1378one@gmail.com",
-      "id": 4
-    },
-    {
-      "name": "مرتضیu8u",
-      "lastName": "طرلانیu8u8",
-      "job": "برنامه نویس",
-      "phone": "09126074736",
-      "email": "mortezaone@gmail.com",
-      "id": 5
-    }
-  ]
+  "contacts": []
 }
